@@ -71,6 +71,23 @@ def test_create_with_blank_intake_uses_store_defaults(shots_dir, tmp_path):
     assert any("Google Play" in w for w in data["render_warnings"])
 
 
+def test_banners_only_draws_no_screenshots(shots_dir, tmp_path):
+    slides = [{"shot": "01_home.png", "title": {"en": "The best app for habits"}}]
+    res = json.loads(asyncio.run(S.create_screenshots(
+        [str(shots_dir)], "Demo", slides, ["en"], intake_completed=True, jobs=1, out_dir=str(tmp_path / "o"), store="appstore",
+        devices=["iphone-6.9"], header_sizes=["5244x2950"], layout="asc", banners_only=True))[0])
+    assert [Path(f).name for f in res["files"]["en"]] == ["5244x2950_en.png"]
+    assert len(list((tmp_path / "o").rglob("*.png"))) == 1 and Path(res["overview"]).exists()
+    assert "manifest" not in res and "zip" not in res
+    assert any("slide 1: [en] App Store guidance" in w for w in res["render_warnings"])
+
+
+def test_banners_only_without_a_banner_is_an_error(shots_dir, tmp_path):
+    with pytest.raises(S.ToolError, match="banners_only"):
+        asyncio.run(S.create_screenshots([str(shots_dir)], "Demo", intake_completed=True, count=1, jobs=1, store="appstore",
+                                         header_sizes=["no"], out_dir=str(tmp_path / "o"), banners_only=True))
+
+
 def test_render_keeps_targets_from_copy_file(shots_dir, tmp_path):
     asyncio.run(S.create_screenshots([str(shots_dir)], "Demo", intake_completed=True, count=1, langs=["en"], jobs=1,
                                      out_dir=str(tmp_path / "o"), store="playstore"))
