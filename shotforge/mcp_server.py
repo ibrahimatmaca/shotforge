@@ -215,7 +215,7 @@ def _brand(path: Optional[str]) -> dict:
 
 def _create(shots, app, slides, langs, template, dimension, background_color, text_color, accent_color, count, about,
             category, tone, out_dir, device, layout, fmt, only, jobs, style, *, targets=None, previews=None, icon=None, banner=None,
-            keywords=None, font=None, logo=None, theme=None):
+            keywords=None, font=None, logo=None, theme=None, banners_only=False):
     keywords = copywriter.parse_keywords(keywords)
     langs = [l.strip() for l in langs if l.strip()] or ["en"]
     cli.check_langs(langs)
@@ -268,7 +268,8 @@ def _create(shots, app, slides, langs, template, dimension, background_color, te
     if keywords:
         full["keywords"] = keywords
     cli.write_copy(copy_path, full)
-    result = _render(copy_path, out, device, layout, fmt, only, jobs, style, langs, previews=previews, icon=icon, font=font, logo=logo)
+    result = _render(copy_path, out, device, layout, fmt, only, jobs, style, langs, previews=previews, icon=icon, font=font, logo=logo,
+                     banners_only=banners_only)
     result["design"] = data["design"]
     if keywords:
         result["keywords_not_found_word_for_word"] = copywriter.keyword_gaps(data["slides"], keywords)
@@ -281,7 +282,7 @@ def _create(shots, app, slides, langs, template, dimension, background_color, te
 
 
 def _render(copy_path: Path, out: Path, device, layout, fmt, only, jobs, style, langs=None, overrides=None, previews=None, icon=None,
-            font=None, logo=None):
+            font=None, logo=None, banners_only=False):
     import argparse as ap
     ov = overrides or {}
     a = ap.Namespace(
@@ -289,7 +290,8 @@ def _render(copy_path: Path, out: Path, device, layout, fmt, only, jobs, style, 
         frame=None, text_position=None, align=None, font=font, logo=logo, perspective=None, no_grain=False,
         only=",".join(map(str, only)) if only else None, sheet=False, brief=False, shots=[],
         template=ov.get("template"), theme=ov.get("theme"), bg_color=ov.get("background"), text_color=ov.get("text"), accent=ov.get("accent"),
-        langs=",".join(langs) if langs else None, previews=previews, icon=str(_abs(icon)) if icon else None)
+        langs=",".join(langs) if langs else None, previews=previews, icon=str(_abs(icon)) if icon else None,
+        banners_only=banners_only)
     with _Quiet():
         by_lang = cli.cmd_render(a)
     files = {l: sorted(ps) for l, ps in by_lang.items()}
@@ -342,6 +344,7 @@ async def create_screenshots(
     keywords: Optional[list[str]] = None,
     brand_file: Optional[str] = None,
     theme: Optional[str] = None,
+    banners_only: bool = False,
 ) -> list:
     """Create store images: ONE SEPARATE IMAGE FILE per page per language, for every store target.
 
@@ -368,7 +371,8 @@ async def create_screenshots(
     brand_file: path to a shotforge.toml; it fills template, colours, tone, langs and theme you left out, and adds its font and logo.
     theme: a seasonal theme from list_themes (holidays = christmas & new year, halloween, valentines, ramadan, summer, blackfriday): its colours
         fill any you left out and its decorations are drawn on every page. Blank or 'none' = no theme.
-    only: render only these 1-based page numbers (faster iteration). Returns file paths and a small overview image."""
+    only: render only these 1-based page numbers (faster iteration). Returns file paths and a small overview image.
+    banners_only: draw just the header, search and feature graphic images, no store screenshots, manifest or zip."""
     if not intake_completed:
         raise ToolError("Ask the user the get_intake_questions questions first, then call again with intake_completed=true. "
                         "Blank answers are fine: they become defaults.")
@@ -390,7 +394,8 @@ async def create_screenshots(
     res = await asyncio.to_thread(_create, shots, app, slides, resolved_langs, template, dimension, background_color,
                                   text_color, accent_color, count, about, category, tone, out_dir, device, layout,
                                   format, only, jobs, style, targets=targets, previews=resolved_previews, icon=icon or b.get("logo"), banner=banner,
-                                  keywords=keywords, font=b.get("font"), logo=b.get("logo"), theme=theme)
+                                  keywords=keywords, font=b.get("font"), logo=b.get("logo"), theme=theme,
+                                  banners_only=banners_only)
     content: list = [json.dumps(res, ensure_ascii=False, indent=2)]
     if Path(res["overview"]).exists():
         content.append(Image(path=res["overview"]))

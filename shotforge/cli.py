@@ -653,6 +653,9 @@ def cmd_render(a, data: dict | None = None):
     names = list(shot_paths)
     slides = data["slides"]
     only = {int(x) for x in a.only.split(",")} if getattr(a, "only", None) else None
+    banners_only = bool(getattr(a, "banners_only", False))
+    if banners_only and (only or not banners):
+        raise SystemExit("banners_only needs a header size or the Google Play store, and cannot be combined with only or device.")
     out = Path(a.out)
     warnings: list = []
     notes: list[str] = []
@@ -671,6 +674,8 @@ def cmd_render(a, data: dict | None = None):
                     continue
                 cfg = slide_cfg(ns, tpl, pal, idx, s, paths, names, warnings, slides[idx - 1]["shot"] if idx else None)
                 warnings += [(idx + 1, f"[{lang}] {m}") for m in text_problems(cfg, lang)]
+                if banners_only:  # text is still checked: a header carries the first page's words
+                    continue
                 fname = f"{idx + 1:02d}_{lang}.{'jpg' if a.format == 'jpg' else 'png'}"  # NN_<lang>, whatever the source file is called
                 store, target = store_dir(dev).parts
                 if layout == "store":
@@ -744,7 +749,7 @@ def cmd_render(a, data: dict | None = None):
             make_sheet(sorted(ps), out / "_review" / f"overview_{lang}.jpg")
     if a.brief:
         write_brief(out / "_review" / "claude-design-brief.md", data, tpl, langs, devices[0], colors)
-    a.render_state = dict(data=data, langs=langs, layout=layout, targets=targets, devices=devices, partial=bool(only),
+    a.render_state = dict(data=data, langs=langs, layout=layout, targets=targets, devices=devices, partial=bool(only) or banners_only,
                           meta={j["path"]: j["meta"] for j in jobs})
     return paths_by_lang
 
